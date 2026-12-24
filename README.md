@@ -1,44 +1,34 @@
 # parib
 
-parib is a Python utility that inspects Dockerfiles for add map issues and returns a precise exit code.
+parib handles heading levels for HTML pages with no configuration and no third-party packages.
 
-parib - add map for Dockerfiles, in Python
+parib - heading levels for HTML pages, in TypeScript
 
+## More docs
 
-## Documentation
-
-- [Usage guide](./USAGE.md): commands, flags and exit codes
-- [Design notes](./DESIGN.md): scope and the decisions behind the output format
-- [FAQ](./FAQ.md): common questions about add map
-- [Changelog](./CHANGELOG.md): what changed in each release
-- [Examples](./EXAMPLES.md): sample inputs and the reports they produce
-- [Releases](https://github.com/gomyx/parib/releases) and [wiki](https://github.com/gomyx/parib/wiki)
-
-## Motivation
-
-It is easy to assume this is solved. It is not: the latest tag is mutable and breaks reproducible builds, while shell-form CMD runs under /bin/sh -c and does not receive signals directly.
+- [Usage](./USAGE.md)
+- [Design](./DESIGN.md)
 
 ## Getting it
 
 ```sh
-pip install git+https://github.com/gomyx/parib
+npm install github:gomyx/parib
 ```
 
-Single file, standard library only. Works on Python 3.10 or newer.
+Single file, standard library only. Works on Node 20 or newer.
 
 ## Running it
 
 ```sh
-python -m parib sample.docker
+npx parib sample.html
 ```
 
 From code:
 
-```python
-from main import run
+```ts
+import { run } from "./index";
 
-code = run(["--fail-fast", "sample.docker"])
-raise SystemExit(code)
+process.exitCode = run(["--write", "sample.html"]);
 ```
 
 Exit codes: 0 clean, 1 findings, 2 unreadable input.
@@ -47,49 +37,54 @@ Exit codes: 0 clean, 1 findings, 2 unreadable input.
 
 | Option | Effect |
 |---|---|
-| `--write` | save a repaired copy as <input>.fixed |
-| `--silent` | suppress output; rely on the exit code |
-| `--limit N` | inspect at most N instructions |
 | `--fail-fast` | stop at the first finding |
+| `--limit N` | inspect at most N pages |
+| `--write` | save a repaired copy as <input>.fixed |
+| `-` | read from stdin |
 | `--format ndjson` | one JSON object per finding |
+
+## Motivation
+
+Background. Inline event handlers block a strict content security policy. On top of that, heading levels are often skipped, which hurts navigation for screen readers.
 
 ## What it catches
 
-- Each RUN line creates a layer, so cleanup in a later line does not shrink the image.
-- A .dockerignore file controls what reaches the build context.
-- ADD auto-extracts local tar archives while COPY does not.
-- Build arguments declared before FROM are only visible to FROM lines.
+- Relative links resolve against the base element when one is present.
+- Browsers repair broken markup differently than strict parsers.
+- The lang attribute affects hyphenation and screen reader voice.
 
 ## Questions
+
+**Why one file?**
+So it can be vendored into a repo and reviewed in a few minutes.
 
 **Does it work in pipelines?**
 That is the main use. Check the exit code, or parse the ndjson.
 
-**How big can inputs be?**
-Inputs are processed instruction by instruction, so size is bounded by disk, not memory.
+**Will it modify my HTML pages?**
+No. `--write` creates a separate file and leaves the original alone.
 
+**Is the ordering deterministic?**
+Findings are ordered by position, then by rule name.
 
-## Known gaps
-
-Speed is secondary to correct, repeatable results.
 
 ## Helping out
 
 Patches with a fixture are easy to merge.
 
-## Notes on Dockerfiles
+## Notes on HTML pages
 
-The latest tag is mutable and breaks reproducible builds. Shell-form CMD runs under /bin/sh -c and does not receive signals directly. Each RUN line creates a layer, so cleanup in a later line does not shrink the image. A .dockerignore file controls what reaches the build context. ADD auto-extracts local tar archives while COPY does not. Build arguments declared before FROM are only visible to FROM lines.
+Inline event handlers block a strict content security policy. Heading levels are often skipped, which hurts navigation for screen readers. Relative links resolve against the base element when one is present. Browsers repair broken markup differently than strict parsers. The lang attribute affects hyphenation and screen reader voice. A canonical link only helps when it points to a reachable page.
 
 ## Sample output
 
 ```
-parib [repair] instruction #1: the latest tag is mutable and breaks reproducible builds
-parib [repair] instruction #2: shell-form CMD runs under /bin/sh -c and does not receive si
-parib [repair] instruction #3: each RUN line creates a layer, so cleanup in a later line do
-parib [pass] instruction #4: a .dockerignore file controls what reaches the build context
-parib [note] instruction #5: ADD auto-extracts local tar archives while COPY does not
-parib [note] instruction #6: build arguments declared before FROM are only visible to FRO
+parib [note] page #1: inline event handlers block a strict content security policy
+parib [note] page #2: heading levels are often skipped, which hurts navigation for
+parib [repair] page #3: relative links resolve against the base element when one is 
+parib [repair] page #4: browsers repair broken markup differently than strict parser
+parib [pass] page #5: the lang attribute affects hyphenation and screen reader voi
+parib [repair] page #6: a canonical link only helps when it points to a reachable pa
 ```
 
 ## Tests
@@ -98,8 +93,8 @@ Each rule has a fixture under tests/ and an expected report; the runner diffs th
 
 ## Choices made
 
-Flags only, no config file. Ambiguity is reported, never guessed. Strict by default, with flags to loosen.
+Findings go to stdout, diagnostics to stderr. Flags only, no config file. Output is ordered and reproducible.
 
 ## History
 
-- v0.1.0: initial tagged release.
+- main: work in progress.
